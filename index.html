@@ -122,6 +122,15 @@
   .rel > div:last-child{ border-bottom:none; } .rel span:first-child{ color:var(--text-faint); }
   .mt td.asof .nx{ display:block; font-size:10px; color:var(--text-faint); }
 
+  /* 확인 주기 색 · 순위 */
+  .cd-d{ --cd:#4ADE80; } .cd-w{ --cd:#C084FC; } .cd-m{ --cd:#94A3B8; }
+  .mt td.nm{ box-shadow:inset 3px 0 0 var(--cd, transparent); padding-left:10px; }
+  .mt td.no{ color:var(--cd, var(--text-faint)); font-weight:700; }
+  .cdb{ display:inline-block; font-size:9.5px; font-weight:700; color:#000; background:var(--cd); padding:0 4px; margin-right:6px; vertical-align:1px; }
+  .cd-lg{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:10.5px; color:var(--text-dim); margin-top:10px; }
+  .cd-lg i{ display:inline-block; width:10px; height:10px; background:var(--cd); margin-right:5px; vertical-align:-1px; }
+  .cd-lg .seg{ margin-left:auto; }
+
   /* 종합 추이 */
   .hist-box{ background:var(--bg-elev); border:1px solid var(--border); padding:12px 14px; }
   .seg{ display:inline-flex; border:1px solid var(--border); }
@@ -146,7 +155,9 @@
     /* 휴대폰: 다섯 단계 칸이 한 화면에 들어오게 압축 · 변화·기준일은 행을 눌러 상세에서 */
     .mt{ min-width:0; font-size:11.5px; } .mt .full{ display:none; } .mt .ab{ display:inline; }
     .mt th.tc{ width:34px; padding:6px 1px; font-size:9.5px; } .mt td.tc{ padding:3px 1px; }
-    .mt th.chg, .mt td.chg, .mt th.asof, .mt td.asof, .mt td.no, .mt th:first-child{ display:none; }
+    .mt th.chg, .mt td.chg, .mt th.asof, .mt td.asof{ display:none; }
+    .mt td.no{ width:20px; padding:6px 2px 6px 4px; font-size:10.5px; } .mt th:first-child{ padding:6px 2px 6px 4px; }
+    .cdb{ display:none; } .cd-lg .seg{ margin-left:0; }
     .mt td.nm{ position:static; min-width:0; white-space:normal; line-height:1.35; padding-left:8px; }
     .mt td.val, .mt th.val{ font-size:11px; padding-right:6px; }
     .big{ font-size:22px; } .big .pill{ font-size:17px; }
@@ -175,6 +186,13 @@
   <section class="sec sec-fixed">
     <div class="sec-h"><span class="sec-n">①</span><span class="sec-t">한눈에 보기 — 지금 돈이 풀리는 중인가, 조여지는 중인가</span><span class="sec-q">행을 누르면 차트 · 계산 방법 · 쉬운 해설 · 다음 발표일</span></div>
     <div id="topGrid"></div>
+    <div class="cd-lg">
+      <span><i class="cd-d"></i><b style="color:#4ADE80">매일</b> 확인 7개</span>
+      <span><i class="cd-w"></i><b style="color:#C084FC">매주</b> 확인 8개</span>
+      <span><i class="cd-m"></i><b style="color:#94A3B8">매달</b> 확인 5개</span>
+      <span class="muted"># = BTC 데이·스윙 트레이더 기준 중요도 순위</span>
+      <div class="seg" id="viewSeg"><button data-v="group">그룹별</button><button data-v="rank">중요도순</button><button data-v="cad">확인 주기별</button></div>
+    </div>
     <div class="tbl-wrap"><table class="mt" id="mainTable"></table></div>
   </section>
 
@@ -503,6 +521,34 @@ const G = {
   },
 };
 
+// ---------- BTC 데이·스윙 트레이더 기준 중요도 순위 · 확인 주기 ----------
+//   cd: d = 매일 · w = 매주 · m = 매달 (데이터 발표 주기가 아니라 '얼마나 자주 볼 가치가 있나')
+const RANK = {
+  stable:   { r:1,  cd:'d', why:'크립토 안으로 들어오는 달러를 직접 보는 유일한 지표. 실시간이고 BTC 수급과 가장 가깝습니다.' },
+  dxy:      { r:2,  cd:'d', why:'BTC와 가장 꾸준히 반대로 움직이는 거시 변수. 장중 실시간이라 당일 방향 판단에 바로 씁니다.' },
+  netliq:   { r:3,  cd:'w', why:'중기 추세에서 BTC와 가장 많이 인용되는 거시 유동성. 주 1회 갱신이라 스윙 방향의 바탕으로 씁니다.' },
+  real:     { r:4,  cd:'d', why:'이자 없는 자산(금·BTC)의 기회비용. 급등하는 날은 BTC에 직접 역풍입니다.' },
+  vix:      { r:5,  cd:'d', why:'위험자산 전체의 디레버리징 신호. VIX가 튀는 날은 BTC도 같이 흔들리는 경우가 많습니다.' },
+  us2:      { r:6,  cd:'d', why:'금리 인하 기대를 가장 빨리 반영. CPI·고용·FOMC 날 BTC 변동의 원인이 대부분 여기서 나옵니다.' },
+  jpy:      { r:7,  cd:'d', why:'엔캐리 청산은 BTC 급락의 대표적인 촉매(2024.8.5). 엔 급강세는 당일 경보입니다.' },
+  us10:     { r:8,  cd:'d', why:'할인율의 기준. 2년물·실질금리와 겹치는 정보가 많아 그 아래 순위입니다.' },
+  hy:       { r:9,  cd:'w', why:'신용시장이 먼저 겁먹는지 확인하는 조기 경보. 하루하루보다 주간 추세가 중요합니다.' },
+  move:     { r:10, cd:'w', why:'국채 변동성이 튀면 시장 전체 레버리지가 줄어듭니다. 평소엔 조용해서 주 1회면 충분합니다.' },
+  sofr:     { r:11, cd:'w', why:'단기자금이 막히는지 보는 배관 점검. 월말·분기말 전후에 특히 확인합니다.' },
+  nfci:     { r:12, cd:'w', why:'금융 여건 종합 점수. 주 1회 발표되고 천천히 움직입니다.' },
+  reserves: { r:13, cd:'w', why:'순유동성과 정보가 겹칩니다. 둘이 엇갈릴 때만 들여다보면 됩니다.' },
+  m2:       { r:14, cd:'m', why:'장기 방향 확인용. 월 1회, 한 달 넘게 늦게 나와 매매 타이밍엔 쓰기 어렵습니다.' },
+  cb:       { r:15, cd:'m', why:'미국 밖 유동성. 큰 방향은 중요하지만 월간이라 느립니다.' },
+  cot:      { r:16, cd:'w', why:'미국 주식 쪽 큰손 포지션. BTC와는 간접적이고, 극단값일 때만 의미가 큽니다.' },
+  ratediff: { r:17, cd:'m', why:'자본이 어느 통화로 이동하는지. 달러 인덱스가 이미 상당 부분 반영합니다.' },
+  curve:    { r:18, cd:'w', why:'정책 기조의 큰 그림. 데이터는 매일 나오지만 의미 있게 바뀌는 데 몇 주가 걸립니다.' },
+  margin:   { r:19, cd:'m', why:'주식 레버리지. 월간이고 BTC와는 간접적입니다.' },
+  mmf:      { r:20, cd:'m', why:'해석이 양쪽으로 갈리고 월 1회만 갱신됩니다. 큰 흐름 참고용입니다.' },
+};
+const CD = { d:{ n:'매일', cls:'cd-d', o:0 }, w:{ n:'매주', cls:'cd-w', o:1 }, m:{ n:'매달', cls:'cd-m', o:2 } };
+const rk = x => (RANK[x.id] || { r:x.no, cd:'w', why:'' });
+let view = (() => { try{ return localStorage.getItem('liq-view') || 'group'; }catch(e){ return 'group'; } })();
+
 // ---------- 시간대 계산 ----------
 const _pf = {};
 function partsIn(ms, tz){
@@ -744,24 +790,35 @@ function spark(pts, fq){
 function renderTable(){
   const t = document.getElementById('mainTable');
   const head = `<thead><tr><th>#</th><th>지표</th>${TIERS.map(x => `<th class="tc ${x.cls}"><span class="full">${x.n}</span><span class="ab">${x.ab}</span></th>`).join('')}<th class="val">현재값</th><th class="chg">변화</th><th class="asof">기준일 · 다음 발표</th></tr></thead>`;
-  const rows = [];
-  DATA.groups.forEach(g => {
-    rows.push(`<tr class="gh"><td colspan="10">${esc(g.name)} &nbsp;${g.n ? pill(g.level) + ` <span class="muted">점수 ${sgn(g.score)}</span>` : '<span class="muted">데이터 없음</span>'}</td></tr>`);
-    DATA.indicators.filter(x => x.group === g.id).forEach(x => {
-      const name = `${esc(x.name)}${x.weight < 1 ? '<span class="half" title="해석이 엇갈리는 지표라 종합 점수에 절반만 반영">½</span>' : ''}`;
+  const rows = [], byRank = (a, b) => rk(a).r - rk(b).r;
+  let sections;
+  if(view === 'rank') sections = [{ head:null, items:[...DATA.indicators].sort(byRank) }];
+  else if(view === 'cad') sections = Object.entries(CD).map(([k, c]) => ({
+      head:`<span class="cdb ${c.cls}" style="display:inline-block">${c.n}</span>${c.n} 확인 <span class="muted">${{ d:'장 시작 전·중 한 번씩', w:'주말이나 월요일에 한 번', m:'월초에 한 번' }[k]}</span>`,
+      items:DATA.indicators.filter(x => rk(x).cd === k).sort(byRank) }));
+  else sections = DATA.groups.map(g => ({
+      head:`${esc(g.name)} &nbsp;${g.n ? pill(g.level) + ` <span class="muted">점수 ${sgn(g.score)}</span>` : '<span class="muted">데이터 없음</span>'}`,
+      items:DATA.indicators.filter(x => x.group === g.id).sort(byRank) }));
+  sections.forEach(sec => {
+    if(sec.head) rows.push(`<tr class="gh"><td colspan="10">${sec.head}</td></tr>`);
+    sec.items.forEach(x => {
+      const R = rk(x), c = CD[R.cd];
+      x = { ...x, no:R.r };
+      const name = `<span class="cdb" title="${c.n} 확인 권장">${c.n}</span>${esc(x.name)}${x.weight < 1 ? '<span class="half" title="해석이 엇갈리는 지표라 종합 점수에 절반만 반영">½</span>' : ''}`;
       if(!x.ok){
-        rows.push(`<tr class="row" data-id="${x.id}"><td class="no">${x.no}</td><td class="nm">${name}</td><td colspan="5" class="nodata">데이터 없음</td><td class="val">—</td><td class="chg">—</td><td class="asof">${x.freq_txt}<span class="nx">${esc(nextTxt(x.id, true))}</span></td></tr>`);
+        rows.push(`<tr class="row ${c.cls}" data-id="${x.id}"><td class="no">${x.no}</td><td class="nm">${name}</td><td colspan="5" class="nodata">데이터 없음</td><td class="val">—</td><td class="chg">—</td><td class="asof">${x.freq_txt}<span class="nx">${esc(nextTxt(x.id, true))}</span></td></tr>`);
       } else {
         const cells = TIERS.map(tv => `<td class="tc ${tv.cls}${tv.v === x.score ? ' on' : ''}"><span>${tv.v === x.score ? `<em class="full">${tv.n}</em><em class="ab">■</em>` : ''}</span></td>`).join('');
-        rows.push(`<tr class="row${openRow === x.id ? ' open' : ''}" data-id="${x.id}"><td class="no">${x.no}</td><td class="nm">${name}</td>${cells}
+        rows.push(`<tr class="row ${c.cls}${openRow === x.id ? ' open' : ''}" data-id="${x.id}"><td class="no">${x.no}</td><td class="nm">${name}</td>${cells}
           <td class="val">${esc(x.vtxt)}</td><td class="chg">${esc(x.ctxt)}</td>
           <td class="asof">${esc(x.asof)} <span class="muted">${x.freq_txt}</span>${x.stale ? '<span class="stale" title="발표 주기보다 오래된 값">지연</span>' : ''}<span class="nx">${esc(nextTxt(x.id, true))}</span></td></tr>`);
       }
       if(openRow === x.id){
-        rows.push(`<tr class="det"><td colspan="10"><div class="det-g">
+        rows.push(`<tr class="det ${c.cls}"><td colspan="10"><div class="det-g">
           <div>${x.ok ? spark(x.spark, x.freq) : `<div class="muted">${esc(x.err)}</div>`}</div>
           <div class="ln">
             ${x.ok ? `<div><b>현재</b>${esc(x.vtxt)} · ${esc(x.ctxt)}</div>` : ''}
+            <div><b>중요도</b>${R.r}위 · <span style="color:var(--cd)">${c.n} 확인</span> — ${esc(R.why)}</div>
             <div><b>읽는 법</b>${esc(x.read)}</div>
             ${x.ok ? `<div><b>판정</b>${pill(x.score)} ${esc(x.rule)}</div>` : ''}
             ${x.sub ? `<div><b>참고</b>${esc(x.sub)}</div>` : ''}
@@ -773,6 +830,13 @@ function renderTable(){
   });
   t.innerHTML = head + '<tbody>' + rows.join('') + '</tbody>';
 }
+function renderViewSeg(){ document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === view)); }
+document.getElementById('viewSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  view = b.dataset.v; try{ localStorage.setItem('liq-view', view); }catch(err){}
+  renderViewSeg(); if(DATA) renderTable();
+});
+renderViewSeg();
 document.getElementById('mainTable').addEventListener('click', e => {
   const tr = e.target.closest('tr.row'); if(!tr) return;
   openRow = openRow === tr.dataset.id ? null : tr.dataset.id;
@@ -827,8 +891,8 @@ function renderData(){
   document.getElementById('dataBox').innerHTML = `
     <div><b>수집 시각</b> ${new Date(DATA.updated).toLocaleString('ko-KR')} · 다음 수집 매시 07분 전후 (GitHub 사정으로 늦어질 수 있음)</div>
     <div class="err-list">
-      ${bad.length ? bad.map(x => `<div>✗ ${x.no}. ${esc(x.name)} — ${esc(x.err)}</div>`).join('') : '<div>✔ 20개 지표 모두 계산됨</div>'}
-      ${stale.map(x => `<div>⏱ ${x.no}. ${esc(x.name)} — 기준일 ${esc(x.asof)} (${x.age}일 전, 발표 지연 또는 휴장)</div>`).join('')}
+      ${bad.length ? bad.map(x => `<div>✗ ${rk(x).r}. ${esc(x.name)} — ${esc(x.err)}</div>`).join('') : '<div>✔ 20개 지표 모두 계산됨</div>'}
+      ${stale.map(x => `<div>⏱ ${rk(x).r}. ${esc(x.name)} — 기준일 ${esc(x.asof)} (${x.age}일 전, 발표 지연 또는 휴장)</div>`).join('')}
       ${errs.length ? `<div class="muted">원본 수집 실패 (대체 시리즈가 있으면 지표는 정상): ${errs.map(([k, v]) => `${esc(k)} — ${esc(v)}`).join(' · ')}</div>` : ''}
     </div>`;
 }
@@ -836,13 +900,13 @@ function renderData(){
 // ---------- 요약 복사 ----------
 function summaryText(){
   const c = DATA.composite, L = [];
-  L.push('아래는 글로벌 유동성·수급 지표 20개의 현재 상태다. 지표별 판정(강한확장~강한긴축)과 그룹 점수를 근거로, 지금 유동성 환경이 크립토·위험자산에 우호적인지, 서로 엇갈리는 지표는 무엇이며 어떤 순서로 바뀌면 국면 전환으로 볼지 정리해줘. 데이터에 없는 값은 지어내지 말고, 발표 지연된 지표는 감안해줘.');
+  L.push('아래는 글로벌 유동성·수급 지표 20개의 현재 상태다. 순위는 BTC 데이·스윙 트레이더 기준 중요도이고 괄호는 권장 확인 주기다. 지표별 판정(강한확장~강한긴축)과 그룹 점수를 근거로, 지금 유동성 환경이 크립토·위험자산에 우호적인지, 서로 엇갈리는 지표는 무엇이며 어떤 순서로 바뀌면 국면 전환으로 볼지 정리해줘. 데이터에 없는 값은 지어내지 말고, 발표 지연된 지표는 감안해줘.');
   L.push('');
   L.push(`# 글로벌 유동성 대시보드 · 수집 ${new Date(DATA.updated).toLocaleString('ko-KR')}`);
   if(c) L.push(`- 종합: ${c.tier} (${sgn(c.score)} / ±2, 지표 ${c.n}/${c.total}개) · ${TIERS.map(t => `${t.n} ${c.count[t.n] || 0}`).join(' · ')}`);
   DATA.groups.forEach(g => {
     L.push(`\n## ${g.name}: ${g.n ? `${g.tier} (${sgn(g.score)})` : '데이터 없음'}`);
-    DATA.indicators.filter(x => x.group === g.id).forEach(x => L.push(x.ok
+    DATA.indicators.filter(x => x.group === g.id).sort((a, b) => rk(a).r - rk(b).r).map(x => ({ ...x, no:`${rk(x).r}위(${CD[rk(x).cd].n})` })).forEach(x => L.push(x.ok
       ? `- ${x.no}. ${x.name}${x.weight < 1 ? ' (½ 반영)' : ''}: ${x.tier} · ${x.vtxt} · ${x.ctxt} · ${x.asof}${x.stale ? ' (지연)' : ''} · 근거: ${x.rule}`
       : `- ${x.no}. ${x.name}: 데이터 없음`));
   });
