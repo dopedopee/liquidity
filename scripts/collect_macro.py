@@ -309,12 +309,12 @@ def ind_netliq(R):
     for day, v in w:
         tv, rv = last_le(t, day), last_le(r, day)
         if tv is not None and rv is not None:
-            s.append((day, v / 1000 - tv - rv))            # 백만 → 십억 달러
+            s.append((day, v / 1000 - tv / 1000 - rv))     # WALCL·WTREGEN 백만 달러 → 십억, RRP는 원래 십억
     c, z = zchg(s, 4)
     v = s[-1][1]
     return dict(series=s, value=v, vtxt=money(v), ctxt=f'4주 {sgn(c, money)}', z=z, score=z_score(z, 1),
                 rule=f'4주 변화 z{zt(z)} (오를수록 확장)',
-                sub=f'대차대조표 {money(w[-1][1] / 1000)} − TGA {money(t[-1][1])} − 역레포 {money(r[-1][1])}',
+                sub=f'대차대조표 {money(w[-1][1] / 1000)} − TGA {money(t[-1][1] / 1000)} − 역레포 {money(r[-1][1])}',
                 src='FRED WALCL − WTREGEN − RRPONTSYD')
 
 
@@ -386,7 +386,7 @@ def ind_m2(R):
 
 
 def ind_reserves(R):
-    s = R['WRESBAL']
+    s = [(day, v / 1000) for day, v in R['WRESBAL']]          # 백만 → 십억 달러
     c, z = zchg(s, 4)
     return dict(series=s, value=s[-1][1], vtxt=money(s[-1][1]), ctxt=f'4주 {sgn(c, money)}', z=z, score=z_score(z, 1),
                 rule=f'4주 변화 z{zt(z)} (늘수록 확장)', src='FRED WRESBAL')
