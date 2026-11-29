@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>글로벌 유동성 터미널</title>
+<style>
+  :root{
+    --bg:#000; --bg-elev:#0A0A0A; --bg-elev2:#121212; --border:#242424;
+    --text:#EDEDED; --text-dim:#A8A8A8; --text-faint:#6E6E6E;
+    --accent:#FFA028; --accent-dim:#4A2F08;           /* 블룸버그 앰버 */
+    --up:#FF4D4F; --down:#3D9BFF; --flat:#E6C200;      /* 확장 빨강 · 긴축 파랑 (상승 빨강·하락 파랑과 같은 규칙) */
+    --font-mono:'SF Mono','JetBrains Mono',Menlo,Consolas,'Apple SD Gothic Neo','Malgun Gothic',monospace;
+  }
+  *,*::before,*::after{ box-sizing:border-box; border-radius:0 !important; }
+  html, body{ overflow-x:clip; }
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:var(--font-mono); font-size:13px; -webkit-font-smoothing:antialiased; }
+  ::selection{ background:var(--accent); color:#000; }
+  ::-webkit-scrollbar{ width:8px; height:8px; } ::-webkit-scrollbar-thumb{ background:#2b2b2b; } ::-webkit-scrollbar-track{ background:#000; }
+  .muted{ color:var(--text-faint); }
+  .c-up{ color:var(--up); } .c-down{ color:var(--down); } .c-flat{ color:var(--flat); }
+
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 16px; border-bottom:1px solid var(--border); }
+  .brand{ display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand .dot{ width:8px; height:15px; background:var(--accent); animation:blink 1.1s steps(1) infinite; flex:none; }
+  @keyframes blink{ 50%{ opacity:0; } }
+  .brand h1{ font-size:14px; margin:0; font-weight:700; letter-spacing:.4px; }
+  .brand h1 b{ background:var(--accent); color:#000; padding:0 6px; margin-right:8px; }
+  .brand small{ display:block; color:var(--text-faint); font-size:10.5px; margin-top:1px; }
+  .btn{ background:#000; border:1px solid var(--accent); color:var(--accent); font:inherit; font-size:11px; padding:5px 10px; cursor:pointer; white-space:nowrap; }
+  .btn:hover{ background:var(--accent); color:#000; } .btn:disabled{ opacity:.5; cursor:not-allowed; }
+  #status{ max-width:1280px; margin:6px auto 0; padding:0 16px; font-size:10.5px; color:var(--text-faint); }
+  #status .warn{ color:var(--accent); }
+  .wrap{ max-width:1280px; margin:0 auto; padding:12px 16px 48px; }
+
+  /* 섹션 */
+  .sec{ margin:0 0 14px; }
+  .sec-h{ display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px; padding:7px 10px; margin-bottom:6px; background:var(--bg-elev2); border:1px solid var(--border); border-left:3px solid var(--accent); cursor:pointer; list-style:none; }
+  summary.sec-h::-webkit-details-marker{ display:none; }
+  summary.sec-h::after{ content:'▾ 접기'; margin-left:auto; color:var(--text-faint); font-size:10px; }
+  details.sec:not([open]) > summary.sec-h::after{ content:'▸ 펼치기'; color:var(--accent); }
+  .sec-fixed .sec-h{ cursor:default; } .sec-fixed .sec-h::after{ content:none; }
+  .sec-n{ color:var(--accent); font-weight:700; } .sec-t{ color:#fff; font-weight:700; font-size:13px; } .sec-q{ color:var(--text-faint); font-size:10.5px; }
+
+  /* 단계 색 */
+  .t2{ --tc:var(--up);   --tb:var(--up); --tf:#000; }
+  .t1{ --tc:var(--up);   --tb:rgba(255,77,79,.22); --tf:var(--up); }
+  .t0{ --tc:#8a8a8a;     --tb:rgba(255,255,255,.07); --tf:#bdbdbd; }
+  .tm1{ --tc:var(--down); --tb:rgba(61,155,255,.22); --tf:var(--down); }
+  .tm2{ --tc:var(--down); --tb:var(--down); --tf:#000; }
+  .pill{ display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border:1px solid var(--tc,var(--border)); background:var(--tb,transparent); color:var(--tf,var(--text-dim)); white-space:nowrap; }
+
+  /* 종합 */
+  .top{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,2fr); gap:1px; background:var(--border); border:1px solid var(--border); }
+  .top > div{ background:var(--bg-elev); padding:12px 14px; min-width:0; }
+  .k{ color:var(--accent); font-size:10.5px; font-weight:700; letter-spacing:.5px; }
+  .big{ font-size:26px; font-weight:700; margin:6px 0 2px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .big .pill{ font-size:20px; padding:2px 12px; }
+  .big small{ font-size:13px; color:var(--text-dim); font-weight:400; }
+  .gauge{ position:relative; height:10px; margin:10px 0 4px; display:grid; grid-template-columns:repeat(5,1fr); gap:1px; }
+  .gauge i{ display:block; background:var(--tb); opacity:.55; }
+  .gauge i.t2, .gauge i.tm2{ opacity:.75; }
+  .gauge b{ position:absolute; top:-4px; width:3px; height:18px; background:#fff; transform:translateX(-1px); box-shadow:0 0 0 1px #000; }
+  .gauge-l{ display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-faint); }
+  .cnt{ display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .grp-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; background:var(--border); margin:-12px -14px; height:calc(100% + 24px); }
+  .grp-grid > div{ background:var(--bg-elev); padding:12px 12px; min-width:0; }
+  .grp-grid .nm{ color:var(--text-dim); font-size:11px; font-weight:700; min-height:28px; }
+  .grp-grid .sc{ font-size:11px; color:var(--text-faint); margin-top:4px; }
+
+  /* 메인 표 */
+  .tbl-wrap{ overflow-x:auto; border:1px solid var(--border); margin-top:12px; }
+  table{ width:100%; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums; }
+  .mt{ min-width:980px; font-size:12px; }
+  .mt th{ position:sticky; top:0; z-index:2; background:var(--bg-elev); color:var(--accent); font-size:10.5px; font-weight:700; letter-spacing:.3px; padding:7px 6px; border-bottom:1px solid var(--accent-dim); white-space:nowrap; text-align:right; }
+  .mt th.tc{ text-align:center; width:66px; color:var(--tf); background:linear-gradient(var(--tb),var(--tb)), var(--bg-elev); }
+  .mt th.tc.t2, .mt th.tc.tm2{ color:#000; }
+  .mt th:nth-child(-n+2), .mt td:nth-child(-n+2){ text-align:left; }
+  .mt td{ padding:6px 6px; border-bottom:1px solid #161616; white-space:nowrap; text-align:right; color:#cfcfcf; }
+  .mt td.nm{ position:sticky; left:0; z-index:1; background:#000; min-width:190px; }
+  .mt td.no{ color:var(--text-faint); width:26px; }
+  .mt tr.row{ cursor:pointer; }
+  .mt tr.row:hover td{ background-color:#1a1306; }
+  .mt tr.row.open td{ background-color:#140f06; }
+  .mt .ab{ display:none; } .mt em{ font-style:normal; }
+  .mt td.tc{ text-align:center; padding:4px 3px; border-left:1px solid #121212; }
+  .mt td.tc span{ display:block; height:20px; line-height:20px; font-size:10.5px; font-weight:700; }
+  .mt td.tc.on span{ background:var(--tb); color:var(--tf); outline:1px solid var(--tc); }
+  .mt td.tc:not(.on) span::before{ content:'·'; color:#2a2a2a; }
+  .mt td.nodata{ text-align:center; color:var(--text-faint); font-size:11px; }
+  .mt tr.gh td{ background:var(--bg-elev2); color:#fff; font-weight:700; padding:6px 8px; border-top:1px solid var(--border); text-align:left; }
+  .mt tr.gh td .muted{ font-weight:400; font-size:10.5px; }
+  .half{ font-size:9.5px; color:var(--text-faint); border:1px solid var(--border); padding:0 3px; margin-left:4px; }
+  .stale{ font-size:9.5px; color:var(--accent); border:1px solid var(--accent-dim); padding:0 3px; margin-left:4px; }
+  .mt td.val{ color:#fff; font-weight:700; }
+  .mt td.chg{ color:var(--text-dim); }
+  .mt td.asof{ color:var(--text-faint); font-size:11px; }
+  .mt tr.det td{ background:#070707; white-space:normal; text-align:left; padding:10px 12px 12px; border-bottom:1px solid var(--accent-dim); }
+  .det-g{ display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:16px; }
+  .det-g .ln{ font-size:11.5px; line-height:1.75; color:var(--text-dim); overflow-wrap:anywhere; }
+  .det-g .ln b{ color:var(--accent); display:inline-block; min-width:64px; font-size:10.5px; }
+  .spark{ width:100%; height:110px; display:block; }
+  .spark-ax{ display:flex; justify-content:space-between; font-size:10px; color:var(--text-faint); }
+
+  /* 종합 추이 */
+  .hist-box{ background:var(--bg-elev); border:1px solid var(--border); padding:12px 14px; }
+  .seg{ display:inline-flex; border:1px solid var(--border); }
+  .seg button{ background:var(--bg-elev); color:var(--text-faint); border:none; padding:4px 10px; font:inherit; font-size:11px; cursor:pointer; }
+  .seg button.on{ background:var(--accent); color:#000; }
+  .hist-svg{ width:100%; height:180px; display:block; margin-top:8px; }
+  .lg{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:11px; margin-top:6px; }
+
+  .info{ background:var(--bg-elev); border:1px solid var(--border); padding:12px 14px; font-size:11.5px; line-height:1.8; color:var(--text-dim); }
+  .info b{ color:var(--accent); }
+  .info ul{ margin:4px 0; padding-left:18px; }
+  .err-list div{ border-top:1px dashed var(--border); padding:4px 0; overflow-wrap:anywhere; }
+
+  @media (max-width:900px){
+    .top{ grid-template-columns:minmax(0,1fr); }
+    .grp-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); margin:-12px -14px; }
+    .det-g{ grid-template-columns:minmax(0,1fr); }
+  }
+  @media (max-width:700px){
+    body{ font-size:12px; } .brand small{ display:none; } .topbar{ padding:6px 10px; } .wrap{ padding:10px 8px 40px; } #status{ padding:0 10px; }
+    /* 휴대폰: 다섯 단계 칸이 한 화면에 들어오게 압축 · 변화·기준일은 행을 눌러 상세에서 */
+    .mt{ min-width:0; font-size:11.5px; } .mt .full{ display:none; } .mt .ab{ display:inline; }
+    .mt th.tc{ width:34px; padding:6px 1px; font-size:9.5px; } .mt td.tc{ padding:3px 1px; }
+    .mt th.chg, .mt td.chg, .mt th.asof, .mt td.asof, .mt td.no, .mt th:first-child{ display:none; }
+    .mt td.nm{ position:static; min-width:0; white-space:normal; line-height:1.35; padding-left:8px; }
+    .mt td.val, .mt th.val{ font-size:11px; padding-right:6px; }
+    .big{ font-size:22px; } .big .pill{ font-size:17px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <div>
+      <h1><b>LIQ</b>글로벌 유동성 터미널</h1>
+      <small>유동성·수급 지표 20개 · 강한확장 → 확장 → 신호없음 → 긴축 → 강한긴축 · 데이터는 매시간 자동 수집</small>
+    </div>
+  </div>
+  <div style="display:flex; gap:6px;">
+    <button class="btn" id="copyBtn" title="지표 전체를 분석 요청용 텍스트로 복사">📋 요약 복사</button>
+    <button class="btn" id="refreshBtn">🔄 새로고침</button>
+  </div>
+</div>
+<div id="status">불러오는 중...</div>
+
+<div class="wrap">
+
+  <section class="sec sec-fixed">
+    <div class="sec-h"><span class="sec-n">①</span><span class="sec-t">한눈에 보기 — 지금 돈이 풀리는 중인가, 조여지는 중인가</span><span class="sec-q">행을 누르면 1년 차트와 판정 근거</span></div>
+    <div id="topGrid"></div>
+    <div class="tbl-wrap"><table class="mt" id="mainTable"></table></div>
+  </section>
+
+  <details class="sec" id="sec-hist" open>
+    <summary class="sec-h"><span class="sec-n">②</span><span class="sec-t">종합 점수 추이</span><span class="sec-q">매시간 기록 · +면 확장 쪽, −면 긴축 쪽</span></summary>
+    <div class="hist-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span class="k">종합 · 그룹별 점수 (−2 ~ +2)</span>
+        <div class="seg" id="histSeg"><button data-d="7">7일</button><button data-d="30">30일</button><button data-d="120">120일</button></div>
+      </div>
+      <div id="histChart"></div>
+    </div>
+  </details>
+
+  <details class="sec" id="sec-how">
+    <summary class="sec-h"><span class="sec-n">③</span><span class="sec-t">판정 방법 · 읽는 법</span><span class="sec-q">고정 규칙 · 같은 데이터면 항상 같은 결과</span></summary>
+    <div class="info" id="howBox"></div>
+  </details>
+
+  <details class="sec" id="sec-data">
+    <summary class="sec-h"><span class="sec-n">④</span><span class="sec-t">데이터 상태</span><span class="sec-q">수집 실패 · 지연된 지표</span></summary>
+    <div class="info" id="dataBox"></div>
+  </details>
+
+</div>
+
+<script>
+// 데이터는 GitHub Actions(.github/workflows/collect-macro.yml)가 매시간 data/macro.json 에 저장한다.
+// 같은 저장소의 파일(Pages 배포본)과 raw 원본 중 더 최근 것을 쓴다.
+const SOURCES = ['data/macro.json', 'https://raw.githubusercontent.com/dopedopee/liquidity/main/data/macro.json'];
+const POLL_MS = 5 * 60e3;           // 5분마다 새 파일 확인 (수집은 매시간)
+const TIERS = [
+  { v:2,  n:'강한확장', ab:'강확', cls:'t2'  },
+  { v:1,  n:'확장',     ab:'확장', cls:'t1'  },
+  { v:0,  n:'신호없음', ab:'없음', cls:'t0'  },
+  { v:-1, n:'긴축',     ab:'긴축', cls:'tm1' },
+  { v:-2, n:'강한긴축', ab:'강긴', cls:'tm2' },
+];
+const tierCls = v => (TIERS.find(t => t.v === v) || TIERS[2]).cls;
+const tierOfScore = s => s >= 1 ? 2 : s >= 0.35 ? 1 : s <= -1 ? -2 : s <= -0.35 ? -1 : 0;
+const pill = (v, txt) => `<span class="pill ${tierCls(v)}">${txt || TIERS.find(t => t.v === v).n}</span>`;
+const sgn = (x, d = 2) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+const DF = new Intl.DateTimeFormat('ko-KR', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false });
+
+let DATA = null, openRow = null;
+let histDays = (() => { try{ return +localStorage.getItem('liq-hist-days') || 30; }catch(e){ return 30; } })();
+
+// ---------- 불러오기 ----------
+async function fetchJson(url){
+  const ctl = new AbortController(), id = setTimeout(() => ctl.abort(), 15000);
+  try{
+    const r = await fetch(`${url}?t=${Math.floor(Date.now() / 60e3)}`, { signal:ctl.signal, cache:'no-store' });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(id); }
+}
+async function load(){
+  const btn = document.getElementById('refreshBtn');
+  btn.disabled = true;
+  const got = (await Promise.allSettled(SOURCES.map(fetchJson))).filter(r => r.status === 'fulfilled' && r.value && r.value.updated).map(r => r.value);
+  btn.disabled = false;
+  if(!got.length){
+    if(!DATA) document.getElementById('status').innerHTML = '<span class="warn">⚠ data/macro.json 을 불러오지 못함 — GitHub Actions의 "글로벌 유동성 지표 수집"을 한 번 실행했는지 확인하세요.</span>';
+    else renderStatus('⚠ 최신 파일 확인 실패 — 직전 데이터 표시 중');
+    return;
+  }
+  got.sort((a, b) => b.updated.localeCompare(a.updated));
+  DATA = got[0];
+  render();
+}
+
+// ---------- 상태 줄 ----------
+function renderStatus(extra){
+  if(!DATA) return;
+  const up = new Date(DATA.updated), ageMin = Math.round((Date.now() - up) / 60e3);
+  const ok = DATA.indicators.filter(x => x.ok).length, stale = DATA.indicators.filter(x => x.ok && x.stale).length;
+  const ageTxt = ageMin < 60 ? `${ageMin}분 전` : `${Math.floor(ageMin / 60)}시간 ${ageMin % 60}분 전`;
+  const late = ageMin > 150;
+  document.getElementById('status').innerHTML =
+    `수집 ${DF.format(up)} (<span class="${late ? 'warn' : ''}">${ageTxt}${late ? ' — 자동 수집이 늦어지는 중, Actions 확인' : ''}</span>) · 지표 ${ok}/${DATA.indicators.length}개 반영` +
+    `${stale ? ` · <span class="warn">발표 지연 ${stale}개</span>` : ''}${extra ? ` · <span class="warn">${extra}</span>` : ''} · 화면은 5분마다 새 파일 확인`;
+}
+
+// ---------- ① 상단: 종합 + 그룹 ----------
+function gauge(score){
+  const x = (Math.max(-2, Math.min(2, score)) + 2) / 4 * 100;
+  // 왼쪽 강한긴축 → 오른쪽 강한확장
+  return `<div class="gauge">${[...TIERS].reverse().map(t => `<i class="${t.cls}"></i>`).join('')}<b style="left:${x}%"></b></div>
+    <div class="gauge-l"><span class="c-down">강한긴축</span><span>신호없음</span><span class="c-up">강한확장</span></div>`;
+}
+function renderTop(){
+  const c = DATA.composite, el = document.getElementById('topGrid');
+  if(!c){ el.innerHTML = '<div class="info">반영된 지표가 없음</div>'; return; }
+  const cnt = TIERS.map(t => `<span class="pill ${t.cls}">${t.n} ${c.count[t.n] || 0}</span>`).join('');
+  const groups = DATA.groups.map(g => g.n ? `<div>
+      <div class="nm">${esc(g.name)}</div>${pill(g.level)}
+      <div class="sc">점수 ${sgn(g.score)} · ${g.n}/${g.total}개</div>${gauge(g.score).replace(/<div class="gauge-l">[\s\S]*<\/div>$/, '')}
+    </div>` : `<div><div class="nm">${esc(g.name)}</div><span class="muted">데이터 없음</span></div>`).join('');
+  el.innerHTML = `<div class="top">
+    <div>
+      <span class="k">종합 판정 (가중 평균)</span>
+      <div class="big">${pill(c.level)}<small>${sgn(c.score)} / ±2</small></div>
+      ${gauge(c.score)}
+      <div class="cnt">${cnt}</div>
+      <div class="muted" style="font-size:10.5px; margin-top:6px;">지표 ${c.n}/${c.total}개 · ½ 표시 지표는 해석이 엇갈려 절반만 반영</div>
+    </div>
+    <div><div class="grp-grid">${groups}</div></div>
+  </div>`;
+}
+
+// ---------- ① 메인 표 ----------
+function spark(pts, fq){
+  if(!pts || pts.length < 3) return '<div class="muted">차트 데이터 부족</div>';
+  const W = 600, H = 110, vs = pts.map(p => p[1]), mn = Math.min(...vs), mx = Math.max(...vs), r = mx - mn || 1;
+  const xy = pts.map((p, i) => `${(i / (pts.length - 1) * W).toFixed(1)},${(H - 6 - (p[1] - mn) / r * (H - 12)).toFixed(1)}`).join(' ');
+  const last = vs[vs.length - 1], up = last >= vs[0];
+  const f = v => Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <polyline fill="none" stroke="${up ? 'var(--up)' : 'var(--down)'}" stroke-width="1.6" vector-effect="non-scaling-stroke" points="${xy}"/></svg>
+    <div class="spark-ax"><span>${pts[0][0].slice(0, fq === 'M' ? 7 : 10)}</span><span>최저 ${f(mn)} · 최고 ${f(mx)} · 마지막 ${f(last)}</span><span>${pts[pts.length - 1][0].slice(0, fq === 'M' ? 7 : 10)}</span></div>`;
+}
+function renderTable(){
+  const t = document.getElementById('mainTable');
+  const head = `<thead><tr><th>#</th><th>지표</th>${TIERS.map(x => `<th class="tc ${x.cls}"><span class="full">${x.n}</span><span class="ab">${x.ab}</span></th>`).join('')}<th class="val">현재값</th><th class="chg">변화</th><th class="asof">기준일</th></tr></thead>`;
+  const rows = [];
+  DATA.groups.forEach(g => {
+    rows.push(`<tr class="gh"><td colspan="10">${esc(g.name)} &nbsp;${g.n ? pill(g.level) + ` <span class="muted">점수 ${sgn(g.score)}</span>` : '<span class="muted">데이터 없음</span>'}</td></tr>`);
+    DATA.indicators.filter(x => x.group === g.id).forEach(x => {
+      const name = `${esc(x.name)}${x.weight < 1 ? '<span class="half" title="해석이 엇갈리는 지표라 종합 점수에 절반만 반영">½</span>' : ''}`;
+      if(!x.ok){
+        rows.push(`<tr class="row" data-id="${x.id}"><td class="no">${x.no}</td><td class="nm">${name}</td><td colspan="5" class="nodata">데이터 없음</td><td class="val">—</td><td class="chg">—</td><td class="asof">${x.freq_txt}</td></tr>`);
+      } else {
+        const cells = TIERS.map(tv => `<td class="tc ${tv.cls}${tv.v === x.score ? ' on' : ''}"><span>${tv.v === x.score ? `<em class="full">${tv.n}</em><em class="ab">■</em>` : ''}</span></td>`).join('');
+        rows.push(`<tr class="row${openRow === x.id ? ' open' : ''}" data-id="${x.id}"><td class="no">${x.no}</td><td class="nm">${name}</td>${cells}
+          <td class="val">${esc(x.vtxt)}</td><td class="chg">${esc(x.ctxt)}</td>
+          <td class="asof">${esc(x.asof)} <span class="muted">${x.freq_txt}</span>${x.stale ? '<span class="stale" title="발표 주기보다 오래된 값">지연</span>' : ''}</td></tr>`);
+      }
+      if(openRow === x.id){
+        rows.push(`<tr class="det"><td colspan="10"><div class="det-g">
+          <div>${x.ok ? spark(x.spark, x.freq) : `<div class="muted">${esc(x.err)}</div>`}</div>
+          <div class="ln">
+            ${x.ok ? `<div><b>현재</b>${esc(x.vtxt)} · ${esc(x.ctxt)}</div>` : ''}
+            <div><b>읽는 법</b>${esc(x.read)}</div>
+            ${x.ok ? `<div><b>판정</b>${pill(x.score)} ${esc(x.rule)}</div>` : ''}
+            ${x.sub ? `<div><b>참고</b>${esc(x.sub)}</div>` : ''}
+            ${x.ok ? `<div><b>출처</b>${esc(x.src)} · ${x.freq_txt} · 기준일 ${esc(x.asof)}${x.stale ? ` <span class="stale">지연 ${x.age}일</span>` : ''}</div>` : ''}
+          </div></div></td></tr>`);
+      }
+    });
+  });
+  t.innerHTML = head + '<tbody>' + rows.join('') + '</tbody>';
+}
+document.getElementById('mainTable').addEventListener('click', e => {
+  const tr = e.target.closest('tr.row'); if(!tr) return;
+  openRow = openRow === tr.dataset.id ? null : tr.dataset.id;
+  renderTable();
+});
+
+// ---------- ② 종합 점수 추이 ----------
+function renderHist(){
+  document.querySelectorAll('#histSeg button').forEach(b => b.classList.toggle('on', +b.dataset.d === histDays));
+  const el = document.getElementById('histChart'), h = DATA.history || [];
+  const cut = Date.now() - histDays * 864e5;
+  const rows = h.filter(r => new Date(r[0] + 'Z') >= cut);
+  if(rows.length < 2){ el.innerHTML = `<div class="muted" style="padding:30px 0; text-align:center;">기록이 아직 ${h.length}개뿐 — 매시간 하나씩 쌓입니다</div>`; return; }
+  const W = 800, H = 180, y = v => (H / 2 - Math.max(-2, Math.min(2, v)) / 2 * (H / 2 - 6)).toFixed(1);
+  const t0 = new Date(rows[0][0] + 'Z').getTime(), t1 = new Date(rows[rows.length - 1][0] + 'Z').getTime(), span = t1 - t0 || 1;
+  const x = r => ((new Date(r[0] + 'Z').getTime() - t0) / span * W).toFixed(1);
+  const line = (k, color, w, dash) => `<polyline fill="none" stroke="${color}" stroke-width="${w}" ${dash ? 'stroke-dasharray="3 3"' : ''} vector-effect="non-scaling-stroke"
+      points="${rows.filter(r => r[k] != null).map(r => `${x(r)},${y(r[k])}`).join(' ')}"/>`;
+  const band = (a, b, c) => `<rect x="0" y="${y(b)}" width="${W}" height="${y(a) - y(b)}" fill="${c}"/>`;
+  const GC = ['#c78bff', '#E6C200', '#34dddd', '#98fb98'];
+  el.innerHTML = `<svg class="hist-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${band(1, 2, 'rgba(255,77,79,.10)')}${band(0.35, 1, 'rgba(255,77,79,.05)')}${band(-1, -0.35, 'rgba(61,155,255,.05)')}${band(-2, -1, 'rgba(61,155,255,.10)')}
+      <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#333" vector-effect="non-scaling-stroke"/>
+      ${DATA.groups.map((g, i) => line(i + 2, GC[i], 1, true)).join('')}${line(1, '#fff', 2.2)}</svg>
+    <div class="spark-ax"><span>${DF.format(new Date(t0))}</span><span>위 빨강 = 확장 구간 · 아래 파랑 = 긴축 구간</span><span>${DF.format(new Date(t1))}</span></div>
+    <div class="lg"><span style="color:#fff">━ 종합</span>${DATA.groups.map((g, i) => `<span style="color:${GC[i]}">┅ ${esc(g.name)}</span>`).join('')}</div>`;
+}
+document.getElementById('histSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  histDays = +b.dataset.d; try{ localStorage.setItem('liq-hist-days', histDays); }catch(err){}
+  renderHist();
+});
+
+// ---------- ③ 판정 방법 ----------
+function renderHow(){
+  const m = DATA.method || {};
+  document.getElementById('howBox').innerHTML = `
+    <div><b>지표별 점수 (−2 ~ +2)</b> — +는 돈이 풀리는 쪽(확장), −는 조여지는 쪽(긴축)</div>
+    <ul>
+      <li><b>변화형</b> (순유동성·금리·달러·M2·준비금 등): 최근 변화량 ÷ 최근 3년 동안 같은 기간 변화량의 표준편차 = z. |z| ${m.z1 ?? 0.6} 이상이면 한 단계, ${m.z2 ?? 1.6} 이상이면 두 단계. 방향은 지표마다 다름 (예: 달러·금리는 오르면 긴축, 순유동성은 늘면 확장).</li>
+      <li><b>수준형</b> (SOFR−IORB, 장단기 금리차): 지표별 고정 기준선. SOFR−IORB는 연준 레포 사용이 많으면 한 단계 이상 긴축으로 내림.</li>
+      <li><b>혼합형</b> (하이일드 스프레드·VIX·MOVE·NFCI): 수준 점수와 변화 점수의 평균 (반올림).</li>
+      <li><b>백분위형</b> (CFTC 포지션): 최근 3년 안에서 지금 순매수 비율이 몇 번째인지.</li>
+    </ul>
+    <div><b>종합·그룹 판정</b> — 지표 점수의 가중 평균. +1.0 이상 강한확장 · +0.35 이상 확장 · −0.35 ~ +0.35 신호없음 · −0.35 이하 긴축 · −1.0 이하 강한긴축. 해석이 엇갈리는 엔달러·금리 차·장단기 금리차·MMF·CFTC는 절반(½)만 반영.</div>
+    <div><b>주의</b> — 일간 지표도 FRED는 보통 하루 늦게, 주간·월간 지표는 며칠~몇 주 늦게 올라옵니다. 매시간 바뀌는 건 달러·VIX·MOVE·엔달러(Yahoo 장중 값)와 스테이블코인 정도입니다. 이 화면은 큰 환경을 보는 용도이고 단기 매매 타이밍 신호가 아닙니다. 기준값은 고정 규칙이며 백테스트로 검증된 수치가 아닙니다.</div>`;
+}
+
+// ---------- ④ 데이터 상태 ----------
+function renderData(){
+  const bad = DATA.indicators.filter(x => !x.ok), stale = DATA.indicators.filter(x => x.ok && x.stale), errs = Object.entries(DATA.errors || {});
+  document.getElementById('dataBox').innerHTML = `
+    <div><b>수집 시각</b> ${new Date(DATA.updated).toLocaleString('ko-KR')} · 다음 수집 매시 07분 전후 (GitHub 사정으로 늦어질 수 있음)</div>
+    <div class="err-list">
+      ${bad.length ? bad.map(x => `<div>✗ ${x.no}. ${esc(x.name)} — ${esc(x.err)}</div>`).join('') : '<div>✔ 20개 지표 모두 계산됨</div>'}
+      ${stale.map(x => `<div>⏱ ${x.no}. ${esc(x.name)} — 기준일 ${esc(x.asof)} (${x.age}일 전, 발표 지연 또는 휴장)</div>`).join('')}
+      ${errs.length ? `<div class="muted">원본 수집 실패 (대체 시리즈가 있으면 지표는 정상): ${errs.map(([k, v]) => `${esc(k)} — ${esc(v)}`).join(' · ')}</div>` : ''}
+    </div>`;
+}
+
+// ---------- 요약 복사 ----------
+function summaryText(){
+  const c = DATA.composite, L = [];
+  L.push('아래는 글로벌 유동성·수급 지표 20개의 현재 상태다. 지표별 판정(강한확장~강한긴축)과 그룹 점수를 근거로, 지금 유동성 환경이 크립토·위험자산에 우호적인지, 서로 엇갈리는 지표는 무엇이며 어떤 순서로 바뀌면 국면 전환으로 볼지 정리해줘. 데이터에 없는 값은 지어내지 말고, 발표 지연된 지표는 감안해줘.');
+  L.push('');
+  L.push(`# 글로벌 유동성 대시보드 · 수집 ${new Date(DATA.updated).toLocaleString('ko-KR')}`);
+  if(c) L.push(`- 종합: ${c.tier} (${sgn(c.score)} / ±2, 지표 ${c.n}/${c.total}개) · ${TIERS.map(t => `${t.n} ${c.count[t.n] || 0}`).join(' · ')}`);
+  DATA.groups.forEach(g => {
+    L.push(`\n## ${g.name}: ${g.n ? `${g.tier} (${sgn(g.score)})` : '데이터 없음'}`);
+    DATA.indicators.filter(x => x.group === g.id).forEach(x => L.push(x.ok
+      ? `- ${x.no}. ${x.name}${x.weight < 1 ? ' (½ 반영)' : ''}: ${x.tier} · ${x.vtxt} · ${x.ctxt} · ${x.asof}${x.stale ? ' (지연)' : ''} · 근거: ${x.rule}`
+      : `- ${x.no}. ${x.name}: 데이터 없음`));
+  });
+  L.push('\n- 판정: 변화형은 최근 변화 ÷ 3년 같은 기간 변화의 표준편차(z) |z|≥0.6 한 단계 · ≥1.6 두 단계, 수준형은 고정 기준선, 종합은 가중 평균(±0.35 · ±1.0 기준). 투자 조언 아님.');
+  return L.join('\n');
+}
+document.getElementById('copyBtn').addEventListener('click', async e => {
+  const b = e.currentTarget, old = b.textContent;
+  if(!DATA){ return; }
+  try{ await navigator.clipboard.writeText(summaryText()); b.textContent = '복사됨 ✓'; }
+  catch(err){ b.textContent = '복사 실패'; }
+  setTimeout(() => b.textContent = old, 1600);
+});
+
+function render(){ renderStatus(); renderTop(); renderTable(); renderHist(); renderHow(); renderData(); }
+
+document.getElementById('refreshBtn').addEventListener('click', load);
+document.querySelectorAll('details.sec').forEach(d => {
+  let v = null; try{ v = localStorage.getItem('liq-sec-' + d.id); }catch(e){}
+  if(v === '1') d.open = true; else if(v === '0') d.open = false;
+  d.addEventListener('toggle', () => { try{ localStorage.setItem('liq-sec-' + d.id, d.open ? '1' : '0'); }catch(e){} });
+});
+setInterval(load, POLL_MS);
+setInterval(() => renderStatus(), 60e3);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) load(); });
+load();
+</script>
+</body>
+</html>
