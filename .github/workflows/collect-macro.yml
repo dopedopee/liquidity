@@ -22,6 +22,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: 지표 수집
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python scripts/collect_macro.py
       - name: 저장
         if: always()

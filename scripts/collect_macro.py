@@ -36,16 +36,16 @@ GROUPS = [
 
 
 # ---------------------------------------------------------------- 받아오기
-def get(url, tries=3):
+def get(url, tries=3, timeout=40):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': '*/*'})
     last = None
     for a in range(tries):
         try:
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:
             last = e
-            time.sleep(2 * (a + 1))
+            time.sleep(3 * (a + 1))
     raise last
 
 
@@ -53,18 +53,33 @@ def d(s):
     return dt.date.fromisoformat(s[:10])
 
 
+FRED_KEY = os.environ.get('FRED_API_KEY', '').strip()
+
+
 def fred(sid):
-    """FRED 시리즈 → [(date, value)] 오름차순. 빈 값('.')은 건너뜀."""
-    raw = get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={START}').decode('utf-8')
-    rows = list(csv.reader(io.StringIO(raw)))
+    """FRED 시리즈 → [(date, value)] 오름차순. API 키가 있으면 공식 API(안정적), 없으면 CSV."""
     out = []
-    for r in rows[1:]:
-        if len(r) < 2 or r[1] in ('', '.'):
-            continue
-        try:
-            out.append((d(r[0]), float(r[1])))
-        except ValueError:
-            pass
+    if FRED_KEY:
+        url = ('https://api.stlouisfed.org/fred/series/observations?series_id=%s&api_key=%s'
+               '&file_type=json&observation_start=%s' % (sid, FRED_KEY, START))
+        j = json.loads(get(url, tries=4, timeout=45))
+        for o in j.get('observations', []):
+            if o.get('value') in (None, '', '.'):
+                continue
+            try:
+                out.append((d(o['date']), float(o['value'])))
+            except ValueError:
+                pass
+    else:
+        raw = get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={START}',
+                  tries=3, timeout=30).decode('utf-8')
+        for r in list(csv.reader(io.StringIO(raw)))[1:]:
+            if len(r) < 2 or r[1] in ('', '.'):
+                continue
+            try:
+                out.append((d(r[0]), float(r[1])))
+            except ValueError:
+                pass
     if not out:
         raise ValueError(f'{sid} 빈 데이터')
     return out
@@ -515,11 +530,11 @@ OTHER = {'DXY': lambda: yahoo('DX-Y.NYB'), 'VIX': lambda: yahoo('^VIX'), 'MOVE':
 
 
 def collect():
-    jobs = {k: (lambda k=k: fred(k)) for k in FRED_IDS}
-    jobs.update(OTHER)
     R, err = {}, {}
-    with ThreadPoolExecutor(6) as ex:
-        futs = {k: ex.submit(f) for k, f in jobs.items()}
+    print('FRED 방식:', 'API 키' if FRED_KEY else 'CSV (키 없음)')
+    with ThreadPoolExecutor(3) as fx, ThreadPoolExecutor(4) as ox:
+        futs = {k: fx.submit(lambda k=k: fred(k)) for k in FRED_IDS}
+        futs.update({k: ox.submit(f) for k, f in OTHER.items()})
         for k, f in futs.items():
             try:
                 R[k] = f.result()
